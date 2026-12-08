@@ -22,7 +22,7 @@ class ValidateError(Exception):
     def __init__(self, msg: str = ""):
         self.msg = msg
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.msg
 
 
@@ -41,20 +41,20 @@ def assignment_filename(name: str) -> str:
 
 
 class Blacklist:
-    def __init__(self):
+    def __init__(self) -> None:
         self.list: Blacklist_T = []
         self._iterindex = 0
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.list)
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: int) -> Tuple[str, str]:
         return self.list[key]
 
-    def __iter__(self):
+    def __iter__(self) -> "Blacklist":
         return self
 
-    def __next__(self):
+    def __next__(self) -> Tuple[str, str]:
         try:
             result = self.list[self._iterindex]
         except IndexError:
@@ -62,7 +62,7 @@ class Blacklist:
         self._iterindex += 1
         return result
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         s = "%s: {" % self.__class__.__name__
         for i, pair in enumerate(self.list):
             if i > 0:
@@ -71,18 +71,18 @@ class Blacklist:
         s += "}"
         return s
 
-    def add_pair(self, pair: Tuple[str, str]):
+    def add_pair(self, pair: Tuple[str, str]) -> None:
         self.list.append(pair)
 
 
 class Santa:
-    def __init__(self, name: str):
+    def __init__(self, name: str) -> None:
         self.name = name
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "%s %s" % (self.__class__.__name__, self.name)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name
 
 
@@ -92,20 +92,20 @@ class SantaList:
             santas = []
         self.santas = santas
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.santas)
 
-    def __contains__(self, name):
+    def __contains__(self, name: str) -> bool:
         return name in self.names()
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: int) -> Santa:
         return self.santas[key]
 
     def names(self) -> List[str]:
         """Return list of all santa names"""
         return [santa.name for santa in self.santas]
 
-    def add(self, santa: Santa):
+    def add(self, santa: Santa) -> None:
         self.santas.append(santa)
 
 
@@ -114,7 +114,7 @@ class SinterConf:
     Should use the parse_and_validate() factory method instead of initializing directly
     """
 
-    def __init__(self, path: str):
+    def __init__(self, path: str) -> None:
         self.path = path
 
         # Set defaults
@@ -124,7 +124,7 @@ class SinterConf:
         self.bl = Blacklist()
 
     @staticmethod
-    def parse_and_validate(path: str):
+    def parse_and_validate(path: str) -> "SinterConf":
         """Factory which parses and validates the config file at path"""
         c = SinterConf(path)
         c.parse()
@@ -177,7 +177,7 @@ class SinterConf:
             assignment[self.santas[santa]] = self.santas[recipient]
         return assignment
 
-    def validate(self):
+    def validate(self) -> None:
         """
         Raises an exception of type ValidateError (with informative __str__) if
         this ConfFile fails its consistency checks.
@@ -231,7 +231,7 @@ class SinterConf:
                     "Derangement fails validation: %s" % repr(self.derangement)
                 )
 
-    def parse(self):
+    def parse(self) -> None:
         """Parses the file at self.path and populates instance variables.
 
         The config file is a list of santa names, one per line. Blank lines

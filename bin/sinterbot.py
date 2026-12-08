@@ -8,7 +8,7 @@ import sinterbot.sinterconf as config
 from sinterbot.sinterconf import assignment_filename
 
 
-def parse_args():
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(dest="subcommand", required=True)
 
@@ -107,7 +107,7 @@ def write_assignments(conf: config.SinterConf, force: bool, outdir: str) -> None
         print("Wrote assignment for %s to %s" % (santa.name, fpath))
 
 
-def derange(args: argparse.Namespace):
+def derange(args: argparse.Namespace) -> None:
     path = args.path
     c = parse_config(path)
     try:
@@ -121,7 +121,7 @@ def derange(args: argparse.Namespace):
     )
 
 
-def view(args: argparse.Namespace):
+def view(args: argparse.Namespace) -> None:
     path = args.path
     c = parse_config(path)
     if args.name:
@@ -152,7 +152,7 @@ def view(args: argparse.Namespace):
     return
 
 
-def main():
+def main() -> None:
     args = parse_args()
 
     # Use a little introspection to dispatch subcommands directly to functions

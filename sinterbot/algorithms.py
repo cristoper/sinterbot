@@ -25,7 +25,7 @@ class NoDerangementError(Exception):
     failed to find a valid derangement).
     """
 
-def Dn(n: int):
+def Dn(n: int) -> Decimal:
     """
     Calculate the subfactorial of n
     This is the same as the number of derangements that can be made from a set of size n
@@ -205,7 +205,7 @@ def rand_derangement(n: int) -> Permutation:
             # fast approximation for large i
             prob = 1/l
         else:
-            prob = l * Dn(l-1)/Dn(l+1)
+            prob = float(l * Dn(l-1)/Dn(l+1))
         if p < prob:
             # Close the cycle
             remaining.pop(rand_i)
