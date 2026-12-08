@@ -1,21 +1,24 @@
-from sinterbot import config
-import ast
-import pathlib
-import shutil
-import re
-import sinterbot.algorithms as algo
-from typing import List, Tuple, Optional, Dict
 import logging
+import pathlib
+import re
+from typing import Dict, List, Optional, Tuple
+
+from sinterbot import algorithms as algo
+
 # TODO enable/disable logging
 log = logging.getLogger(__name__)
 
+
 class ParseError(Exception):
     """Used for exceptions raised during parsing"""
+
     def __init__(self, lineno: int):
         self.line = lineno
 
+
 class ValidateError(Exception):
     """Used for exceptions during validation"""
+
     def __init__(self, msg: str = ""):
         self.msg = msg
 
@@ -24,6 +27,19 @@ class ValidateError(Exception):
 
 
 Blacklist_T = List[Tuple[str, str]]
+
+
+def assignment_filename(name: str) -> str:
+    """
+    Returns a safe filename (based on a santa's name) for use in the
+    assignments output directory.
+    """
+    safe = re.sub(r"[^\w .()-]+", "_", name).strip()
+    if not safe:
+        safe = "santa"
+    return safe + ".txt"
+
+
 class Blacklist:
     def __init__(self):
         self.list: Blacklist_T = []
@@ -47,7 +63,7 @@ class Blacklist:
         return result
 
     def __repr__(self):
-        s = "%s: {" % self.__class__
+        s = "%s: {" % self.__class__.__name__
         for i, pair in enumerate(self.list):
             if i > 0:
                 s += ", "
@@ -55,49 +71,49 @@ class Blacklist:
         s += "}"
         return s
 
-    def add_emails(self, emails: Tuple[str, str]):
-        self.list.append(emails)
+    def add_pair(self, pair: Tuple[str, str]):
+        self.list.append(pair)
+
 
 class Santa:
-    def __init__(self, name, email):
+    def __init__(self, name: str):
         self.name = name
-        self.email = email
 
     def __repr__(self):
-        return "%s %s <%s>" % (self.__class__, self.name, self.email)
+        return "%s %s" % (self.__class__.__name__, self.name)
 
     def __str__(self):
-        return "%s <%s>" % (self.name, self.email)
+        return self.name
+
 
 class SantaList:
-    def __init__(self, santas: List[Santa] = None):
-        if santas is None: santas = []
+    def __init__(self, santas: Optional[List[Santa]] = None):
+        if santas is None:
+            santas = []
         self.santas = santas
 
     def __len__(self):
         return len(self.santas)
 
-    def __contains__(self, email):
-        return email in self.emails()
-    
+    def __contains__(self, name):
+        return name in self.names()
+
     def __getitem__(self, key):
-        #TODO allow getting by email address str?
         return self.santas[key]
 
-    def emails(self):
-        """Return list of all santa emails"""
-        emails = []
-        for santa in self.santas:
-            emails.append(santa.email)
-        return emails
+    def names(self) -> List[str]:
+        """Return list of all santa names"""
+        return [santa.name for santa in self.santas]
 
-    def add(self, santa):
+    def add(self, santa: Santa):
         self.santas.append(santa)
+
 
 class SinterConf:
     """
     Should use the parse_and_validate() factory method instead of initializing directly
     """
+
     def __init__(self, path: str):
         self.path = path
 
@@ -117,49 +133,35 @@ class SinterConf:
 
     def bl_to_numeric(self) -> algo.Blacklist:
         """
-        Returns blacklist (list of tuple of email addresses) as a
+        Returns blacklist (list of tuple of santa names) as a
         algorithms.Blacklist (list of tuple of integers)
         """
-        emails = self.santas.emails()
-        numeric = []
+        names = self.santas.names()
+        numeric: algo.Blacklist = []
         for pair in self.bl.list:
-            numeric.append((emails.index(pair[0]), emails.index(pair[1])))
+            numeric.append((names.index(pair[0]), names.index(pair[1])))
         return numeric
 
     def derange(self) -> Optional[algo.Permutation]:
         """
-        Creates a derangment of santas and stores it in the derangement
+        Creates a derangement of santas and stores it in the derangement
         instance variable. You must call parse() and should call validate() (or
         parse_and_validate()) before creating the derangement.
         """
         n = len(self.santas)
-        if n < 2: return None
+        if n < 2:
+            return None
         bl = self.bl_to_numeric()
-        self.derangement = algo.constrained(n, self.mincycle, bl)
+        try:
+            self.derangement = algo.constrained(n, self.mincycle, bl)
+        except algo.NoDerangementError:
+            raise ValidateError(
+                "No valid assignment could be found. The constraints "
+                "(mincycle=%d, %d blacklist pair(s)) may be unsatisfiable "
+                "for %d santas. Try lowering mincycle or removing blacklist "
+                "entries." % (self.mincycle, len(self.bl), n)
+            )
         return self.derangement
-
-    def save_derangement(self):
-        """
-        Save the derangement to the config file, first calling `derange()` if
-        needed.
-        """
-        if self.derangement is None:
-            self.derange()
-
-        # We first copy all the non 'derangement:' lines from existing config
-        # file to a tmp file with a .deranged extension, and then write the new
-        # derangement to the end of the file, and finally replace the old file
-        # with the new one.
-        spath = pathlib.Path(self.path).expanduser()
-        dpath = pathlib.Path(self.path + ".deranged").expanduser()
-        deranged_re = re.compile(r'^\s*derangement:')
-        with spath.open(mode='r') as src:
-            with dpath.open(mode='w') as dest:
-                for line in src:
-                    if deranged_re.match(line) is None:
-                        dest.write(line)
-                dest.write("derangement:%s" % repr(self.derangement))
-        shutil.move(dpath, spath)
 
     def get_assignments(self) -> Dict[Santa, Santa]:
         """
@@ -187,70 +189,98 @@ class SinterConf:
         if self.mincycle < 2:
             log.error("mincycle set to %d. Using default value of 2." % self.mincycle)
             self.mincycle = 2
-            #raise ValidateError("m constraint must be at least 2")
 
         if self.mincycle > n:
-            raise ValidateError("mincycle (%d) is greater than number of santas (%d)." % (self.mincycle, n))
+            raise ValidateError(
+                "mincycle (%d) is greater than number of santas (%d)."
+                % (self.mincycle, n)
+            )
 
-        # make sure all santas have unique email addresses
-        emails = self.santas.emails()
-        unique_emails = set(emails)
-        if len(emails) != len(unique_emails):
-            raise ValidateError("All email addresses must be unique")
+        # make sure all santas have unique names
+        names = [name.casefold() for name in self.santas.names()]
+        if len(names) != len(set(names)):
+            raise ValidateError("All santa names must be unique")
 
-        # make sure the black list contains only email addresses listed as santas
+        # make sure the black list contains only names listed as santas
+        all_names = [name.casefold() for name in self.santas.names()]
         for pair in self.bl.list:
-            for email in pair:
-                if email.casefold() not in self.santas.emails():
-                    raise ValidateError("Black list contains email not listed in santas: %s" % email)
+            for name in pair:
+                if name.casefold() not in all_names:
+                    raise ValidateError(
+                        "Black list contains name not listed in santas: %s" % name
+                    )
 
         # validate derangement against constraints
         if self.derangement:
-            if len(self.derangement) != len(self.santas):
-                raise ValidateError("Derangement length does not match length of santa list")
+            if len(self.derangement) != n:
+                raise ValidateError(
+                    "Derangement length does not match length of santa list"
+                )
 
             try:
-                valid = algo.check_constraints(self.derangement, self.mincycle,
-                    self.bl_to_numeric())
+                valid = algo.check_constraints(
+                    self.derangement, self.mincycle, self.bl_to_numeric()
+                )
             except ValueError:
                 # something wrong with derangement values
-                raise ValidateError("Derangement fails validation: %s" %
-                        repr(self.derangement))
+                raise ValidateError(
+                    "Derangement fails validation: %s" % repr(self.derangement)
+                )
             if not valid:
-                raise ValidateError("Derangement fails validation: %s" %
-                        repr(self.derangement))
-
-        # TODO: validate constraints allow for at least 1 valid derangement!
+                raise ValidateError(
+                    "Derangement fails validation: %s" % repr(self.derangement)
+                )
 
     def parse(self):
         """Parses the file at self.path and populates instance variables.
 
+        The config file is a list of santa names, one per line. Blank lines
+        and lines starting with '#' are ignored. Two optional directives are
+        supported:
+
+            mincycle:N        minimum cycle length constraint (default 2)
+            !:name1,name2     blacklist constraint (santas not assigned to
+                              each other)
+
         Does not validate settings (for that see `validate()`)
         """
 
-        conf = config.Conf(self.path)
-        for kv in conf.parse():
-            # We raise exceptions on errors to make sure program does not
-            # continue with unexpected secret santa list
-            if kv.error:
-                log.error("Parse error on line %d: %s" % (kv.lineno, kv.error))
-                raise ParseError(kv.lineno)
+        with pathlib.Path(self.path).expanduser().open(mode="r") as f:
+            for lineno, line in enumerate(f, start=1):
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
 
-            # Get the value for each type of line
-            prefix, val = kv.key.casefold(), kv.value
-            if prefix == "mincycle":
-                self.mincycle = int(val)
-            elif prefix == "!":
-                # black lists are given as comma separated pairs with
-                # optional space after comma
-                # "email1@domain.tld,email2@domain.tld"
-                first, second = val.split(',', 2)
-                second = second.strip()
-                self.bl.add_emails((first, second))
-            elif prefix == "derangement":
-                self.derangement = ast.literal_eval(val)
-                if not isinstance(self.derangement, list):
-                    raise ParseError(kv.lineno)
-            else:
-                # no pre-defined prefix, assume this is a santa name
-                self.santas.add(Santa(kv.key, val))
+                prefix, sep, val = line.partition(":")
+                prefix = prefix.casefold()
+
+                if not sep:
+                    # plain line: a santa name
+                    self.santas.add(Santa(line))
+                elif prefix == "mincycle":
+                    try:
+                        self.mincycle = int(val.strip())
+                    except ValueError:
+                        log.error(
+                            "Parse error on line %d: invalid mincycle value: %s"
+                            % (lineno, val)
+                        )
+                        raise ParseError(lineno)
+                elif prefix == "!":
+                    # blacklists are given as comma separated pairs with
+                    # optional space after comma: "name1,name2"
+                    parts = val.split(",", 1)
+                    if len(parts) != 2:
+                        log.error(
+                            "Parse error on line %d: blacklist must be a comma separated pair"
+                            % lineno
+                        )
+                        raise ParseError(lineno)
+                    self.bl.add_pair((parts[0].strip(), parts[1].strip()))
+                else:
+                    log.error(
+                        "Parse error on line %d: unrecognized directive: %s"
+                        % (lineno, prefix)
+                    )
+                    raise ParseError(lineno)
+

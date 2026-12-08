@@ -1,19 +1,14 @@
 import unittest
 import shutil
+import tempfile
+import os
+import sys
 import sinterbot.sinterconf as config
-import sinterbot.smtpconf as smtpconfig
+from sinterbot.sinterconf import assignment_filename
+from bin.sinterbot import write_assignments
+import bin.sinterbot as cli
 
 TESTDIR = 'test/'
-
-class TestParseSMTP(unittest.TestCase):
-    def test_successful_parse(self):
-        c = smtpconfig.SMTPConf('smtpsample.conf')
-        c.parse()
-        self.assertEqual(c.server, 'smtp.email.tld')
-        self.assertEqual(c.user, 'smtpuser@email.tld')
-        self.assertEqual(c.email, 'smtpuser@email.tld')
-        self.assertEqual(c.password, 'secret')
-        self.assertEqual(c.port, '587')
 
 class TestParse(unittest.TestCase):
     def test_successful_parse(self):
@@ -21,7 +16,14 @@ class TestParse(unittest.TestCase):
         self.assertEqual(c.mincycle, 3)
         self.assertEqual(len(c.bl.list), 2)
         self.assertEqual(len(c.santas.santas), 5)
-        self.assertEqual(len(c.santas.emails()), 5)
+        self.assertEqual(len(c.santas.names()), 5)
+
+    def test_names_only(self):
+        """Test that a config with just names parses fine"""
+        c = config.SinterConf.parse_and_validate(TESTDIR+'namesonly.conf')
+        self.assertEqual(c.mincycle, 2)
+        self.assertEqual(len(c.bl.list), 0)
+        self.assertEqual(len(c.santas.santas), 3)
 
     def test_wrong_blacklist(self):
         """Test that typo in blacklist raises exception"""
@@ -33,53 +35,110 @@ class TestParse(unittest.TestCase):
         with self.assertRaises(config.ValidateError):
             config.SinterConf.parse_and_validate(TESTDIR+'bigm.conf')
 
-    def test_missing_colon(self):
+    def test_infeasible_constraints(self):
+        """Test that unsatisfiable constraints raise ValidateError, not hang"""
+        c = config.SinterConf.parse_and_validate(TESTDIR+'infeasible.conf')
+        with self.assertRaises(config.ValidateError):
+            c.derange()
+
+    def test_duplicate_names(self):
+        """Test that duplicate santa names do not validate"""
+        with self.assertRaises(config.ValidateError):
+            config.SinterConf.parse_and_validate(TESTDIR+'dups.conf')
+
+    def test_too_few_santas(self):
+        """Test that fewer than two santas does not validate"""
+        with self.assertRaises(config.ValidateError):
+            config.SinterConf.parse_and_validate(TESTDIR+'single.conf')
+
+    def test_malformed_line(self):
         """Test that malformed config file raises exception"""
         with self.assertRaises(config.ParseError) as err:
             c = config.SinterConf(TESTDIR+'malformed.conf')
             c.parse()
-        self.assertEqual(err.exception.line, 7)
+        self.assertEqual(err.exception.line, 4)
 
-class TestDerangeSave(unittest.TestCase):
+class TestWriteAssignments(unittest.TestCase):
     def setUp(self):
-        # copy test.conf so we can modify it and test that it worked
-        shutil.copy(TESTDIR+'test.conf', TESTDIR+'test.deranged')
+        self.tmpdir = tempfile.mkdtemp()
+        self.c = config.SinterConf.parse_and_validate(TESTDIR+'test.conf')
 
-    def test_save_derangement(self):
-        """
-        Creates, saves, then reads a derangement file and asserts that it is
-        equal to the deranged input config file.
-        """
-        c = config.SinterConf.parse_and_validate(TESTDIR+'test.deranged')
-        p = c.derange()
-        c.validate()
-        self.assertEqual(len(p), 5)
-        c.save_derangement()
-        d = config.SinterConf.parse_and_validate(TESTDIR+'test.deranged')
-        self.assertEqual(c.mincycle, d.mincycle)
-        self.assertEqual(len(c.bl), len(d.bl))
-        for i in range(len(c.bl)):
-            self.assertEqual(c.bl[i], d.bl[i])
-        self.assertEqual(len(c.santas), len(d.santas))
-        for i in range(len(c.santas)):
-            self.assertEqual(c.santas[i].email, d.santas[i].email)
-        self.assertEqual(c.derangement, d.derangement)
+    def tearDown(self):
+        shutil.rmtree(self.tmpdir)
 
-    def test_wrong_derangement(self):
-        """
-        Test that a .deranged file with a wrong derangement fails validation.
-        """
-        with self.assertRaises(config.ValidateError):
-            config.SinterConf.parse_and_validate(TESTDIR+'badderangement.conf')
+    def test_write_assignments(self):
+        """Test that one file per santa is written with correct content"""
+        write_assignments(self.c, False, self.tmpdir)
+        assignments = self.c.get_assignments()
+        self.assertEqual(len(assignments), 5)
+        for santa, recipient in assignments.items():
+            fpath = os.path.join(self.tmpdir, assignment_filename(santa.name))
+            self.assertTrue(os.path.exists(fpath))
+            with open(fpath) as f:
+                content = f.read()
+            self.assertIn(santa.name, content)
+            self.assertIn(recipient.name, content)
 
-    def test_missing_santa(self):
-        """
-        Test that a .deranged file with a missing santa fails validation.
-        """
-        with self.assertRaises(config.ValidateError):
-            config.SinterConf.parse_and_validate(TESTDIR+'missingemail.derangement')
+    def test_overwrite_with_force(self):
+        """Test that --force overwrites existing files (with a warning)"""
+        write_assignments(self.c, True, self.tmpdir)
+        # second run: different derangement, files should be overwritten
+        self.c.derangement = None
+        write_assignments(self.c, True, self.tmpdir)
+        assignments = self.c.get_assignments()
+        for santa in assignments:
+            fpath = os.path.join(self.tmpdir, assignment_filename(santa.name))
+            self.assertTrue(os.path.exists(fpath))
+            with open(fpath) as f:
+                content = f.read()
+            self.assertIn(assignments[santa].name, content)
+
+    def test_no_force_refuses_to_overwrite(self):
+        """Test that without --force, existing files are left untouched and
+        the program exits with an error"""
+        write_assignments(self.c, False, self.tmpdir)
+        # record original file contents
+        original = {}
+        for santa in self.c.get_assignments():
+            fpath = os.path.join(self.tmpdir, assignment_filename(santa.name))
+            with open(fpath) as f:
+                original[fpath] = f.read()
+        # second run without --force should refuse
+        self.c.derangement = None
+        with self.assertRaises(SystemExit):
+            write_assignments(self.c, False, self.tmpdir)
+        # files must be unchanged
+        for fpath, content in original.items():
+            with open(fpath) as f:
+                self.assertEqual(f.read(), content)
+
+    def test_no_force_first_run_ok(self):
+        """Test that a first run (no existing files) works without --force"""
+        write_assignments(self.c, False, self.tmpdir)
+        for santa in self.c.get_assignments():
+            fpath = os.path.join(self.tmpdir, assignment_filename(santa.name))
+            self.assertTrue(os.path.exists(fpath))
 
 
+class TestParseArgs(unittest.TestCase):
+    def test_force_flag(self):
+        """Test that the derange subcommand parses --force/-f"""
+        old_argv = sys.argv
+        try:
+            sys.argv = ['sinterbot', 'derange', 'x.conf']
+            self.assertFalse(cli.parse_args().force)
+            sys.argv = ['sinterbot', 'derange', 'x.conf', '--force']
+            self.assertTrue(cli.parse_args().force)
+            sys.argv = ['sinterbot', 'derange', '-f', 'x.conf']
+            self.assertTrue(cli.parse_args().force)
+        finally:
+            sys.argv = old_argv
+
+class TestFilename(unittest.TestCase):
+    def test_filename_sanitize(self):
+        self.assertEqual(assignment_filename('Santa A'), 'Santa A.txt')
+        self.assertEqual(assignment_filename('Bob/“the builder”'), 'Bob_the builder_.txt')
+        self.assertEqual(assignment_filename('...'), '....txt')
 
 if __name__ == '__main__':
     unittest.main()
