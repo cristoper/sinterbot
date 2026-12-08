@@ -18,6 +18,13 @@ MT has a period length of 2^19937 - 1, which means it can be used to uniformly s
 Permutation = List[int]
 Blacklist = List[Tuple[int, int]]
 
+class NoDerangementError(Exception):
+    """
+    Raised when no derangement satisfying the given constraints can be found
+    (either because the constraints are unsatisfiable, or because the search
+    failed to find a valid derangement).
+    """
+
 def Dn(n: int):
     """
     Calculate the subfactorial of n
@@ -209,10 +216,30 @@ def constrained(n: int, m: int = 2, bl: Blacklist = None) -> Permutation:
     Return a random derangement given the constraints that minimum cycle must
     be >= m and neither pair in any of the pairs in bl may follow each other in
     a cycle (ie, for two santas in bl, niether can be assigned to each other).
+
+    Raises NoDerangementError if no derangement satisfies the constraints.
     """
-    # TODO: check to make sure this can return given bl!
     if m > n: return []
-    perm = generate_rejection(n)
-    while not check_constraints(perm, m, bl):
+
+    if n <= 8:
+        # For small n, search exhaustively: this is exact (uniformly random
+        # among valid derangements) and lets us detect unsatisfiable
+        # constraints instead of looping forever.
+        candidates = [p for p in all_derangements(n)
+                      if check_constraints(p, m, bl)]
+        if not candidates:
+            raise NoDerangementError(
+                "No derangement satisfies the given constraints")
+        return random.choice(candidates)
+
+    # For larger n, use rejection sampling but give up after enough attempts
+    # so that (almost certainly) unsatisfiable constraints raise an error
+    # instead of hanging.
+    max_attempts = max(10000, 100 * n)
+    for _ in range(max_attempts):
         perm = generate_rejection(n)
-    return perm
+        if check_constraints(perm, m, bl):
+            return perm
+    raise NoDerangementError(
+        "Could not find a derangement satisfying the given constraints "
+        "after %d attempts" % max_attempts)
