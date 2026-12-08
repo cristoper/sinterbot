@@ -211,7 +211,7 @@ def rand_derangement(n: int) -> Permutation:
             remaining.pop(rand_i)
     return perm
 
-def constrained(n: int, m: int = 2, bl: Blacklist = None) -> Permutation:
+def constrained(n: int, m: int = 2, bl: Optional[Blacklist] = None) -> Permutation:
     """
     Return a random derangement given the constraints that minimum cycle must
     be >= m and neither pair in any of the pairs in bl may follow each other in
