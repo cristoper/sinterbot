@@ -149,6 +149,20 @@ class TestDefaultOutdir(unittest.TestCase):
 
 
 class TestParseArgs(unittest.TestCase):
+    def test_version_flag(self):
+        """Test that -v/--version prints the version and exits"""
+        import sinterbot
+        old_argv = sys.argv
+        try:
+            for flag in ('-v', '--version'):
+                sys.argv = ['sinterbot', flag]
+                with self.assertRaises(SystemExit) as ctx:
+                    cli.parse_args()
+                self.assertEqual(ctx.exception.code, 0)
+        finally:
+            sys.argv = old_argv
+        self.assertTrue(sinterbot.__version__)
+
     def test_outdir_default(self):
         """Test that --outdir defaults to None (resolved from config path)"""
         old_argv = sys.argv

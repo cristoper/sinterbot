@@ -5,12 +5,19 @@ import re
 import pathlib
 import sys
 from typing import Dict
+import sinterbot
 import sinterbot.sinterconf as config
 from sinterbot.sinterconf import assignment_filename
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "-v",
+        "--version",
+        action="version",
+        version="sinterbot %s" % sinterbot.__version__,
+    )
     subparsers = parser.add_subparsers(dest="subcommand", required=True)
 
     # derange command

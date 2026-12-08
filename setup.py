@@ -3,9 +3,14 @@ import setuptools
 with open("README.md", "r") as f:
         long_description = f.read()
 
+# Single source of truth for the version number
+version = {}
+with open("sinterbot/__init__.py") as f:
+        exec(f.read(), version)
+
 setuptools.setup(
         name='sinterbot',
-        version='2.1.0',
+        version=version['__version__'],
         author='cristoper',
         author_email='chris@catswhisker.xyz',
         url='https://github.com/cristoper/sinterbot',
