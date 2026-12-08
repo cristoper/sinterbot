@@ -1,4 +1,4 @@
-# Sinterbot2020
+# Sinterbot
 <img src="https://catswhisker.xyz/log/2020/12/7/deranged_sinterklaas/XmasStory.png" width=500 />
 
 `sinterbot` is a little command line program (Python 3.5+) that helps to manage secret santa assignments. With `sinterbot` you can generate a valid secret santa assignment for a list of people and write each person's assigned gift recipient to a file named after them, without ever revealing to anybody (including the operator of `sinterbot`) the full secret list of assignments.
