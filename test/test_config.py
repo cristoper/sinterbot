@@ -120,7 +120,24 @@ class TestWriteAssignments(unittest.TestCase):
             self.assertTrue(os.path.exists(fpath))
 
 
+class TestDefaultOutdir(unittest.TestCase):
+    def test_default_outdir(self):
+        """Test that the default output dir is named after the config file"""
+        self.assertEqual(cli.default_outdir('santas.conf'), 'santas')
+        self.assertEqual(cli.default_outdir('confs/xmas2020.conf'), 'xmas2020')
+        self.assertEqual(cli.default_outdir('.conf'), 'assignments')
+
+
 class TestParseArgs(unittest.TestCase):
+    def test_outdir_default(self):
+        """Test that --outdir defaults to None (resolved from config path)"""
+        old_argv = sys.argv
+        try:
+            sys.argv = ['sinterbot', 'derange', 'x.conf']
+            self.assertIsNone(cli.parse_args().outdir)
+        finally:
+            sys.argv = old_argv
+
     def test_force_flag(self):
         """Test that the derange subcommand parses --force/-f"""
         old_argv = sys.argv

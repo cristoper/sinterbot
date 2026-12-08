@@ -33,16 +33,16 @@ Santa names must be unique.
 Then run `sinterbot derange santas.conf` to compute a valid assignment and write one file per santa to an output directory:
 
 ```sh
-$ sinterbot derange santas.conf -o assignments/
-Wrote assignment for Santa A to assignments/Santa A.txt
-Wrote assignment for Santa B to assignments/Santa B.txt
-Wrote assignment for Santa C to assignments/Santa C.txt
-Wrote assignment for Santa D to assignments/Santa D.txt
-Wrote assignment for Santa E to assignments/Santa E.txt
-Assignments written to assignments/. Each santa's file contains the name of their secret recipient.
+$ sinterbot derange santas.conf
+Wrote assignment for Santa A to santas/Santa A.txt
+Wrote assignment for Santa B to santas/Santa B.txt
+Wrote assignment for Santa C to santas/Santa C.txt
+Wrote assignment for Santa D to santas/Santa D.txt
+Wrote assignment for Santa E to santas/Santa E.txt
+Assignments written to santas/. Each santa's file contains the name of their secret recipient.
 ```
 
-The output directory defaults to `assignments/` if `-o` is not given. Each file is named after a santa and contains the name of their secret recipient — distribute each file to its santa (and try not to read them yourself!).
+The output directory defaults to a directory named after the config file (e.g. `santas.conf` → `santas/`); pass `-o` to choose a different one. Each file is named after a santa and contains the name of their secret recipient — distribute each file to its santa (and try not to read them yourself!).
 
 Running `sinterbot derange` again on the same output directory will refuse to overwrite the existing assignment files; pass `--force` to overwrite them with a fresh random assignment.
 

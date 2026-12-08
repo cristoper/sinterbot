@@ -24,8 +24,8 @@ def parse_args() -> argparse.Namespace:
     derangeparser.add_argument(
         "-o",
         "--outdir",
-        default="assignments",
-        help="Directory to write assignment files to (default: assignments). Use --force to overwrite existing files.",
+        default=None,
+        help="Directory to write assignment files to (default: a directory named after the config file, e.g. santas.conf -> santas/). Use --force to overwrite existing files.",
     )
 
     # view command
@@ -107,17 +107,29 @@ def write_assignments(conf: config.SinterConf, force: bool, outdir: str) -> None
         print("Wrote assignment for %s to %s" % (santa.name, fpath))
 
 
+def default_outdir(config_path: str) -> str:
+    """
+    Returns the default output directory for a config file: a directory named
+    after the config file (e.g. santas.conf -> santas/).
+    """
+    stem = pathlib.Path(config_path).stem
+    if stem and not stem.startswith('.'):
+        return stem
+    return "assignments"
+
+
 def derange(args: argparse.Namespace) -> None:
     path = args.path
+    outdir = args.outdir if args.outdir is not None else default_outdir(path)
     c = parse_config(path)
     try:
-        write_assignments(c, args.force, args.outdir)
+        write_assignments(c, args.force, outdir)
     except config.ValidateError as e:
         logging.error(e)
         sys.exit(1)
     print(
         "Assignments written to %s. Each santa's file contains the name of their secret recipient."
-        % args.outdir
+        % outdir
     )
 
 
