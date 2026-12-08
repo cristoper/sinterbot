@@ -78,6 +78,8 @@ sinterbot santas.conf
 then email the generated files in `assignments/` to each person. They could, of course, script up an
 email sender if they want to.
 
+If you do want the version that supports email, the [smtp](https://github.com/cristoper/sinterbot/tree/smtp) branch.
+
 
 ## Feedback
 
