@@ -46,7 +46,7 @@ The output directory defaults to a directory named after the config file (e.g. `
 
 Running `sinterbot derange` again on the same output directory will refuse to overwrite the existing assignment files; pass `--force` to overwrite them with a fresh random assignment.
 
-If you want, you can also view the secret santa assignments with `sinterbot view santas.conf`. However, if you're a participant that would ruin the suprise for you!
+If you want, you can also view the secret santa assignments with `sinterbot view santas.conf`. This reads the assignment files from the output directory (the same directory `derange` wrote to, or the one given with `-o`), and displays them in a compact format. (However, if you're a participant that would ruin the suprise for you!)
 
 To get full usage info run `sinterbot --help`. You can also pass `--help` to each subcommand:
 ```sh

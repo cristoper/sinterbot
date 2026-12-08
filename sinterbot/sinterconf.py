@@ -1,7 +1,7 @@
 import logging
 import pathlib
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from sinterbot import algorithms as algo
 
@@ -100,6 +100,9 @@ class SantaList:
 
     def __getitem__(self, key: int) -> Santa:
         return self.santas[key]
+
+    def __iter__(self) -> Iterator[Santa]:
+        return iter(self.santas)
 
     def names(self) -> List[str]:
         """Return list of all santa names"""

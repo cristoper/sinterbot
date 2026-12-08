@@ -4,6 +4,7 @@ import logging
 import re
 import pathlib
 import sys
+from typing import Dict
 import sinterbot.sinterconf as config
 from sinterbot.sinterconf import assignment_filename
 
@@ -30,9 +31,15 @@ def parse_args() -> argparse.Namespace:
 
     # view command
     viewparser = subparsers.add_parser(
-        "view", help="Show the list of secret santa assignments."
+        "view", help="Show the list of secret santa assignments from the output directory."
     )
     viewparser.add_argument("path", help="Path to config file")
+    viewparser.add_argument(
+        "-o",
+        "--outdir",
+        default=None,
+        help="Directory to read assignment files from (default: a directory named after the config file).",
+    )
     viewparser.add_argument(
         "-u",
         "--user",
@@ -107,6 +114,34 @@ def write_assignments(conf: config.SinterConf, force: bool, outdir: str) -> None
         print("Wrote assignment for %s to %s" % (santa.name, fpath))
 
 
+def read_assignments(conf: config.SinterConf, outdir: str) -> Dict[str, str]:
+    """
+    Reads the assignment files written by write_assignments() and returns a
+    dict mapping santa name -> recipient name. Raises FileNotFoundError if the
+    output directory or any expected assignment file is missing.
+    """
+    out = pathlib.Path(outdir).expanduser()
+    if not out.is_dir():
+        raise FileNotFoundError("No assignments directory found at '%s'" % outdir)
+
+    assignments: Dict[str, str] = {}
+    for santa in conf.santas:
+        fpath = out / assignment_filename(santa.name)
+        if not fpath.exists():
+            raise FileNotFoundError(
+                "No assignment file for %s in '%s'" % (santa.name, outdir)
+            )
+        content = fpath.read_text()
+        # The recipient is written on its own 4-space-indented line
+        match = re.search(r"^    (.+)$", content, re.MULTILINE)
+        if match is None:
+            raise FileNotFoundError(
+                "Could not parse assignment file %s" % fpath
+            )
+        assignments[santa.name] = match.group(1)
+    return assignments
+
+
 def default_outdir(config_path: str) -> str:
     """
     Returns the default output directory for a config file: a directory named
@@ -135,17 +170,25 @@ def derange(args: argparse.Namespace) -> None:
 
 def view(args: argparse.Namespace) -> None:
     path = args.path
+    outdir = args.outdir if args.outdir is not None else default_outdir(path)
     c = parse_config(path)
     if args.name:
         names = [n.casefold() for n in args.name]
     else:
         names = None
-    secrets = c.get_assignments()
+    try:
+        secrets = read_assignments(c, outdir)
+    except FileNotFoundError as e:
+        logging.error(
+            "%s. First run `sinterbot derange %s` to generate the assignments."
+            % (e, path)
+        )
+        sys.exit(1)
     santas = secrets.items()
     # Find longest name
     max_len = 0
-    for santa, recip in santas:
-        l = max(len(santa.name), len(recip.name))
+    for name, recip in santas:
+        l = max(len(name), len(recip))
         if l > max_len:
             max_len = l
     print(
@@ -153,12 +196,12 @@ def view(args: argparse.Namespace) -> None:
             "Santa", "Recipient", max_len=max_len + 3
         )
     )
-    for santa, recip in santas:
-        if names is not None and santa.name.casefold() not in names:
+    for name, recip in santas:
+        if names is not None and name.casefold() not in names:
             continue
         print(
             "{:<{max_len}}  ->   {:<{max_len}}".format(
-                santa.name, recip.name, max_len=max_len + 3
+                name, recip, max_len=max_len + 3
             )
         )
     return

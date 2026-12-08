@@ -119,6 +119,26 @@ class TestWriteAssignments(unittest.TestCase):
             fpath = os.path.join(self.tmpdir, assignment_filename(santa.name))
             self.assertTrue(os.path.exists(fpath))
 
+    def test_read_assignments_roundtrip(self):
+        """Test that read_assignments returns exactly what was written"""
+        write_assignments(self.c, False, self.tmpdir)
+        expected = {s.name: r.name for s, r in self.c.get_assignments().items()}
+        self.assertEqual(cli.read_assignments(self.c, self.tmpdir), expected)
+
+    def test_read_assignments_missing_dir(self):
+        """Test that reading a nonexistent output dir raises FileNotFoundError"""
+        with self.assertRaises(FileNotFoundError):
+            cli.read_assignments(self.c, os.path.join(self.tmpdir, 'nope'))
+
+    def test_read_assignments_missing_file(self):
+        """Test that a missing assignment file raises FileNotFoundError"""
+        write_assignments(self.c, False, self.tmpdir)
+        # remove one santa's file
+        santa = self.c.santas[0]
+        os.remove(os.path.join(self.tmpdir, assignment_filename(santa.name)))
+        with self.assertRaises(FileNotFoundError):
+            cli.read_assignments(self.c, self.tmpdir)
+
 
 class TestDefaultOutdir(unittest.TestCase):
     def test_default_outdir(self):
