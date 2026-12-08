@@ -63,6 +63,22 @@ optional arguments:
   -h, --help            show this help message and exit
 ```
 
+## v1 and email support
+
+The original version of this tool allowed automatically emailing assignments
+to secret santas so that the facilitator wouldn't even need to do that. But
+email/smtp is not really easy to set up especially with reliable deliverability.
+
+v2 removes the email/smtp feature completely. Instead, it generates all
+assignments as files named after the gifter with their assigned recipient in
+the file contents. That way a facilitator can simply run:
+
+sinterbot santas.conf
+
+then email the generated files in `assignments/` to each person. They could, of course, script up an
+email sender if they want to.
+
+
 ## Feedback
 
 Please feel free to use the Github [issues](https://github.com/cristoper/sinterbot/issues) to report bugs, ask questions, or make suggestions.
